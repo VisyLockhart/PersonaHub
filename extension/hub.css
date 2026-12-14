@@ -515,3 +515,51 @@ body.embedding #msg { display: none; }
 .in-panel main { padding-top: 8px; }
 .in-panel #msg { min-height: 0; margin: 0 0 8px; font-size: 12px; }
 .in-panel #msg:empty { display: none; }
+
+/* ---- 拖曳排序(動效參考 Hannah's Motion Library #299 Drag to Reorder、#347 Jiggle Edit Mode) ---- */
+.grid .svc { user-select: none; -webkit-user-select: none; }
+/* 觸控長按:拿起前先微縮,提示「抓住了」 */
+.svc.pressing { scale: .97; transition: scale .4s var(--ease-out); }
+/* 拿起:放大、微傾、加深陰影與金色外框;跟著游標移動的位移由 hub.js 寫在 translate */
+.grid .svc.dragging {
+  z-index: 50;
+  pointer-events: none;
+  transform: none;
+  scale: 1.04;
+  rotate: -1.2deg;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent), 0 28px 48px -18px rgba(0, 0, 0, .65);
+  transition: scale .2s var(--ease-out), rotate .2s var(--ease-out), box-shadow .2s;
+}
+.grid .svc.dragging.landing {
+  scale: 1;
+  rotate: 0deg;
+  box-shadow: 0 0 0 0 transparent, 0 10px 24px -18px rgba(0, 0, 0, .6);
+  transition: scale .34s cubic-bezier(.34, 1.56, .64, 1), rotate .34s cubic-bezier(.34, 1.56, .64, 1), box-shadow .34s;
+}
+:root.sorting, :root.sorting * { cursor: grabbing !important; }
+.grid.sorting .svc:hover:not(:has(:disabled)) { transform: none; }
+.grid.sorting .svc .forget { opacity: 0; }
+/* 空位:金色虛線框呼吸,標示放開後會落在哪裡 */
+.svc-slot {
+  border: 2px dashed color-mix(in srgb, var(--gold) 65%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+  animation: slot-breathe 1.4s ease-in-out infinite;
+}
+@keyframes slot-breathe {
+  50% { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); background: color-mix(in srgb, var(--gold) 3%, transparent); }
+}
+/* 落位確認:金色光圈往外散開,鉚釘圖示彈一下 */
+.svc.dropped { animation: drop-confirm .7s var(--ease-out); }
+.svc.dropped .logo img, .svc.dropped .initial { animation: rivet-pop .45s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes drop-confirm {
+  0% { box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 0 color-mix(in srgb, var(--gold) 60%, transparent); }
+  100% { box-shadow: inset 0 0 0 0 transparent, 0 0 0 14px transparent; }
+}
+@keyframes rivet-pop {
+  40% { scale: 1.18; }
+}
+@media (max-width: 640px) {
+  .svc-slot { border-radius: 8px; }
+}

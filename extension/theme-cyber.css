@@ -261,3 +261,28 @@
   80% { clip-path: inset(0); transform: none; opacity: .4; filter: none; }
   100% { clip-path: inset(0); opacity: 0; }
 }
+
+/* ---------- 拖曳排序：切角會裁掉外陰影，所以都用 inset；不傾斜 ---------- */
+[data-theme="cyber"] .grid .svc.dragging {
+  rotate: 0deg;
+  scale: 1.03;
+  opacity: .92;
+  box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px var(--accent), inset 0 0 30px -10px var(--accent);
+}
+[data-theme="cyber"] .grid .svc.dragging.landing { opacity: 1; box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px var(--accent); }
+/* 空位：斜線底紋＋切角，閃爍兩段 */
+[data-theme="cyber"] .svc-slot {
+  border-radius: 0;
+  clip-path: var(--chamfer);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 12%, transparent) 0 6px, transparent 6px 12px);
+  animation: cyber-slot 1s steps(2) infinite;
+}
+@keyframes cyber-slot { 50% { opacity: .55; } }
+/* 落位確認：內框閃兩下，右下代碼短暫顯示 REORDER */
+[data-theme="cyber"] .svc.dropped { animation: cyber-drop .5s steps(5); }
+[data-theme="cyber"] .svc.dropped::before { content: "> REORDER"; color: var(--accent); }
+@keyframes cyber-drop {
+  0%, 40% { box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 2px var(--accent), inset 0 0 40px -6px var(--accent); }
+  20%, 60% { box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px var(--line); }
+}

@@ -191,7 +191,26 @@ function decodeNames() {
   });
 }
 
+// 使用者自訂的服務順序(服務 id 陣列)。只是顯示偏好、不是登入資料,存在 chrome.storage.local;
+// 不在清單裡的服務(之後新增的)接在後面,維持 services.js 的順序
+let order = [];
+let lastServices = [];
+const svcById = new Map();
+async function loadOrder() {
+  const { order: o } = await chrome.storage.local.get('order');
+  order = Array.isArray(o) ? o.filter((id) => typeof id === 'string') : [];
+}
+function sortServices(services) {
+  const rank = (id) => (order.includes(id) ? order.indexOf(id) : Infinity);
+  return services.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.id) - rank(b.s.id) || a.i - b.i).map((x) => x.s);
+}
+
 function renderGrid(services) {
+  abortDrag();
+  lastServices = services;
+  services = sortServices(services);
+  svcById.clear();
+  for (const s of services) svcById.set(s.id, s);
   const grid = $('#grid');
   grid.replaceChildren();
   let saved = 0;
@@ -207,6 +226,7 @@ function renderGrid(services) {
     card.innerHTML = `<span class="logo"><img alt=""></span><span class="name"></span><span class="state ${st.cls}"></span><button type="button" class="open"></button>`;
     // Chrome 內建的網站圖示快取(_favicon),不會對外連線;沒造訪過的網站會是預設地球圖示
     const img = card.querySelector('.logo img');
+    img.draggable = false; // 原生拖曳圖片會中斷拖曳排序
     img.addEventListener('error', () => {
       img.replaceWith(Object.assign(document.createElement('b'), { className: 'initial', textContent: s.name[0] }));
     });
@@ -215,6 +235,8 @@ function renderGrid(services) {
     card.querySelector('.state').textContent = st.text;
     const open = card.querySelector('.open');
     open.setAttribute('aria-label', `開啟 ${s.name}(${st.text})`);
+    open.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+    open.title = '拖曳可調整順序(鍵盤:Alt+方向鍵)';
     open.addEventListener('click', () =>
       busy(open, async () => {
         const r = await send('open', { id: s.id, panel: inPanel });
@@ -242,6 +264,235 @@ function renderGrid(services) {
   });
 }
 
+// ---- 拖曳排序 ----
+// 動效參考 Hannah's Motion Library:#299 Drag to Reorder(拿起浮起、其他卡讓位、放開彈性落位)、
+// #347 Jiggle Edit Mode(觸控長按時先微縮)。滑鼠按住移動超過 6px 才算拖曳,沒移動就是一般點擊開啟;
+// 觸控要長按。鍵盤:焦點在卡片上按 Alt+方向鍵。
+const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const SPRING = 'cubic-bezier(.34, 1.56, .64, 1)'; // back.out:落位時略過頭再彈回
+let drag = null; // { card, slot, id, sx, sy, x, y, before, raf }
+let pending = null; // 按下但還沒開始拖
+let landing = false;
+let suppressClickUntil = 0;
+const gridItems = () => [...$('#grid').children].filter((el) => !el.classList.contains('dragging'));
+const idsInGrid = () => [...$('#grid').querySelectorAll('.svc')].map((c) => c.dataset.id);
+
+// FLIP:記下位置 → 改 DOM → 從舊位置補間回新位置
+function flip(els, mutate) {
+  const before = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
+  for (const el of els) for (const a of el.getAnimations()) if (a.id === 'flip') a.cancel();
+  mutate();
+  if (reducedMotion.matches) return;
+  for (const el of els) {
+    const a = before.get(el);
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 260, easing: EASE }).id = 'flip';
+  }
+}
+
+// 順序改變後:存起來、更新賽博主題的 SESS 編號
+function commitOrder() {
+  order = idsInGrid();
+  chrome.storage.local.set({ order });
+  let saved = 0;
+  for (const card of $('#grid').querySelectorAll('.svc')) {
+    const s = svcById.get(card.dataset.id);
+    if (s) card.dataset.code = codeOf(s, s.savedAt && !s.noRestore ? ++saved : 0);
+  }
+}
+
+// 落位確認:卡片閃一圈、圖示彈一下
+function confirmDrop(card) {
+  card.classList.remove('dropped');
+  void card.offsetWidth;
+  card.classList.add('dropped');
+  card.addEventListener('animationend', (e) => { if (e.target === card) card.classList.remove('dropped'); });
+}
+
+function startDrag(card, e) {
+  clearPending();
+  const grid = $('#grid');
+  grid.classList.remove('enter'); // 移動 DOM 時不要重播進場動畫
+  const r = card.getBoundingClientRect();
+  const slot = document.createElement('div');
+  slot.className = 'svc-slot';
+  slot.style.height = `${r.height}px`;
+  card.before(slot);
+  Object.assign(card.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0' });
+  card.classList.add('dragging');
+  grid.classList.add('sorting');
+  document.documentElement.classList.add('sorting');
+  drag = { card, slot, id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, before: idsInGrid(), raf: 0 };
+  drag.raf = requestAnimationFrame(autoScroll);
+  moveDrag();
+}
+
+// 版面位置(視窗座標),不含讓位動畫的位移
+function layoutPos(el) {
+  const grid = $('#grid');
+  const g = grid.getBoundingClientRect();
+  return { left: g.left + el.offsetLeft - grid.offsetLeft, top: g.top + el.offsetTop - grid.offsetTop };
+}
+
+// 卡片跟著游標;游標進入另一張卡的版面位置就把空位移過去
+function moveDrag() {
+  const { card, slot, x, y, sx, sy } = drag;
+  card.style.translate = `${x - sx}px ${y - sy}px`;
+  const items = gridItems();
+  for (const el of items) {
+    if (el === slot) continue;
+    const { left, top } = layoutPos(el);
+    if (x < left || x >= left + el.offsetWidth || y < top || y >= top + el.offsetHeight) continue;
+    const after = items.indexOf(slot) < items.indexOf(el);
+    flip(items, () => el[after ? 'after' : 'before'](slot));
+    break;
+  }
+}
+
+// 拖到視窗上下緣時自動捲動(側邊欄服務多時用得到)
+function autoScroll() {
+  if (!drag) return;
+  const edge = 48;
+  const v = drag.y < edge ? -(edge - drag.y) / 3 : drag.y > innerHeight - edge ? (drag.y - innerHeight + edge) / 3 : 0;
+  if (v) {
+    scrollBy(0, v);
+    moveDrag();
+  }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function cleanupDrag(d) {
+  d.card.getAnimations().forEach((a) => a.cancel());
+  d.card.classList.remove('dragging', 'landing');
+  for (const p of ['position', 'left', 'top', 'width', 'height', 'margin', 'translate']) d.card.style.removeProperty(p);
+  d.slot.replaceWith(d.card);
+  $('#grid').classList.remove('sorting');
+  document.documentElement.classList.remove('sorting');
+}
+
+async function endDrag(cancel) {
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  suppressClickUntil = performance.now() + 400; // 放開時不要觸發開啟
+  if (cancel) {
+    // 取消:空位回到原本的位置
+    const items = gridItems();
+    const rest = items.filter((el) => el !== d.slot);
+    const at = d.before.indexOf(d.card.dataset.id);
+    flip(items, () => (rest[at] ? rest[at].before(d.slot) : $('#grid').append(d.slot)));
+  }
+  landing = true;
+  try {
+    if (!reducedMotion.matches) {
+      const s = layoutPos(d.slot);
+      const to = `${s.left - parseFloat(d.card.style.left)}px ${s.top - parseFloat(d.card.style.top)}px`;
+      d.card.classList.add('landing');
+      await d.card.animate([{ translate: d.card.style.translate || '0px 0px' }, { translate: to }], { duration: 340, easing: SPRING, fill: 'forwards' }).finished;
+    }
+  } catch {
+    // 動畫被中斷(例如重新繪製列表)
+  } finally {
+    landing = false;
+    if (d.slot.isConnected) cleanupDrag(d);
+  }
+  if (cancel || !d.card.isConnected) return;
+  if (idsInGrid().join() === d.before.join()) return;
+  commitOrder();
+  confirmDrop(d.card);
+  say(`已調整 ${svcById.get(d.card.dataset.id)?.name ?? ''} 的位置`);
+}
+
+// 列表要重畫時(鎖定、重新整理)立刻結束拖曳,不播動畫
+function abortDrag() {
+  clearPending();
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  cleanupDrag(d);
+}
+
+function clearPending() {
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending.card.classList.remove('pressing');
+  pending = null;
+}
+
+$('#grid').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || drag || landing) return;
+  const card = e.target.closest('.svc');
+  if (!card || e.target.closest('.forget') || card.querySelector('.open:disabled')) return;
+  clearPending();
+  pending = { card, id: e.pointerId, sx: e.clientX, sy: e.clientY, touch: e.pointerType !== 'mouse', timer: 0 };
+  if (pending.touch) {
+    card.classList.add('pressing');
+    const start = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY };
+    pending.timer = setTimeout(() => startDrag(card, start), 400);
+  }
+});
+addEventListener('pointermove', (e) => {
+  if (pending && e.pointerId === pending.id) {
+    const dist = Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy);
+    if (pending.touch) { if (dist > 10) clearPending(); } // 觸控移動 = 捲動頁面
+    else if (dist > 6) startDrag(pending.card, { pointerId: e.pointerId, clientX: pending.sx, clientY: pending.sy });
+  }
+  if (drag && e.pointerId === drag.id) {
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    moveDrag();
+  }
+});
+addEventListener('pointerup', (e) => {
+  if (pending && e.pointerId === pending.id) clearPending();
+  if (drag && e.pointerId === drag.id) endDrag(false);
+});
+addEventListener('pointercancel', (e) => {
+  if (pending && e.pointerId === pending.id) clearPending();
+  if (drag && e.pointerId === drag.id) endDrag(true);
+});
+// 觸控拖曳中不要讓頁面捲動、不要跳出長按選單
+addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
+$('#grid').addEventListener('contextmenu', (e) => { if (drag || pending?.touch) e.preventDefault(); });
+$('#grid').addEventListener('dragstart', (e) => e.preventDefault());
+$('#grid').addEventListener('click', (e) => {
+  if (performance.now() < suppressClickUntil) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) endDrag(true); });
+
+// 鍵盤排序:移動的是相鄰的卡,焦點所在的卡不離開 DOM,焦點不會跑掉
+$('#grid').addEventListener('keydown', (e) => {
+  const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+  if (!e.altKey || !dir || drag || landing) return;
+  const card = e.target.closest('.svc');
+  if (!card) return;
+  e.preventDefault();
+  const items = gridItems();
+  const i = items.indexOf(card);
+  const other = items[i + dir];
+  if (!other) return;
+  $('#grid').classList.remove('enter');
+  flip(items, () => (dir < 0 ? card.after(other) : card.before(other)));
+  commitOrder();
+  confirmDrop(card);
+  say(`${svcById.get(card.dataset.id)?.name ?? ''} 移到第 ${i + dir + 1} 位`);
+});
+
+// 另一個入口頁(側邊欄、分頁)改了順序時跟著更新
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.order || drag || landing || current !== 'hub' || !lastServices.length) return;
+  order = Array.isArray(changes.order.newValue) ? changes.order.newValue : [];
+  if (sortServices(lastServices).map((s) => s.id).join() === idsInGrid().join()) return;
+  renderGrid(lastServices);
+});
+
 function fillSettings(settings) {
   const f = $('#view-settings');
   f.idleMinutes.value = settings.idleMinutes;
@@ -257,7 +508,10 @@ async function refresh(message = '') {
   else if (!st.unlocked) current = 'unlock';
   else if (current !== 'settings') current = 'hub';
   if (!st.unlocked) closeAllFrames(); // 鎖定後不留任何已登入的框架
-  if (st.unlocked) renderGrid(st.services);
+  if (st.unlocked) {
+    await loadOrder();
+    renderGrid(st.services);
+  }
   const entering = current === 'hub' && shown !== 'hub';
   $('#grid').classList.toggle('enter', entering);
   if (entering) decodeNames();

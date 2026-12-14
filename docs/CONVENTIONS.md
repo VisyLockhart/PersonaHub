@@ -15,6 +15,7 @@
 | 內嵌需要的非登入 cookie 列在 `frameCookies`，還原時設 SameSite=None；登入 cookie 不可放寬 | 內嵌框架是第三方情境，Lax cookie 讀寫不到；放寬登入 cookie 會削弱 CSRF 防護 | 2026-11-21 Spotify 內嵌橫幅 |
 | 新增服務前確認登入是否存在 cookie；存在 localStorage（如 Discord）就設 `storage` 指定 key | 只還原 cookie 仍是登出 | D-0005 |
 | 新增服務要同時改 `services.js` 和 `manifest.json` 的 `host_permissions` | 沒有權限時 `chrome.cookies` 讀不到該網域 | D-0001 |
+| 重排服務卡片前先拿掉 `#grid` 的 `enter`；拖曳命中判斷用 `offsetLeft/Top` 版面位置，不用 `getBoundingClientRect` | 節點被搬動會重播 CSS 進場動畫；讓位動畫中的位移會讓命中來回跳 | 2026-12-14 拖曳排序 |
 
 ## 2. 測試
 
