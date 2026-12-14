@@ -6,7 +6,7 @@
 - 不留痕跡：鎖定時清掉這些服務的 cookie、localStorage 和 IndexedDB，並關閉相關分頁。
 - 過期也不麻煩：登入過期時會自動打開官方登入頁，登入完成後自動存回 Vault。
 
-目前支援：Spotify、Netflix、YouTube、Uber Eats、Friday影音。
+目前支援：Spotify、Netflix、YouTube、Uber Eats、Friday影音、Claude、Discord、GitHub。
 
 ## 安裝
 

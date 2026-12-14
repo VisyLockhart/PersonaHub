@@ -16,7 +16,8 @@
     "*://*.friday.tw/*",
     "*://*.fetnet.net/*",
     "*://*.claude.ai/*",
-    "*://*.discord.com/*"
+    "*://*.discord.com/*",
+    "*://*.github.com/*"
   ],
   "side_panel": { "default_path": "hub.html?panel=1" },
   "background": {

@@ -102,6 +102,21 @@ export const SERVICES = [
     storage: { origin: 'https://discord.com', keys: ['token'], authKey: 'token' },
     embed: true,
   },
+  {
+    id: 'github',
+    name: 'GitHub',
+    // 品牌色是近黑色,深色主題看不到,改用中性灰
+    color: '#6E7681',
+    url: 'https://github.com/',
+    loginUrl: 'https://github.com/login',
+    domains: ['github.com'],
+    origins: ['https://github.com', 'https://gist.github.com'],
+    // [待確認] 登入 cookie 名稱(推測 user_session),實測前留空、不做登入判斷。見 STATUS Q-3
+    authCookies: [],
+    // [待確認] 是否有 Device bound session;有就改 noRestore(D-0004)
+    embed: false,
+    embedLogin: false,
+  },
 ];
 
 export function serviceById(id) {

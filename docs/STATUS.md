@@ -50,6 +50,7 @@
 | 服務卡片 `_favicon` 圖示、主題切換、設定頁「返回」修正 | 入口頁實際操作 |
 | Spotify：解鎖後點卡片還原為已登入；未鎖定直接關閉瀏覽器，重開後自動清除 | README 的測試步驟 |
 | Netflix、YouTube、Uber Eats、Friday影音 的保存、還原、清除 | 逐一測試 |
+| GitHub（2026-12-14 新增）：先看 DevTools → Application → Device bound sessions 有無工作階段（有就改 `noRestore`）；登入後自動保存→鎖定登出→解鎖點卡片是否已登入、是否要求 email 驗證或 2FA | 重新載入外掛後，在測試設定檔登入 GitHub |
 | Discord localStorage 還原（D-0005）：一般分頁登入→鎖定→解鎖點卡片是否已登入；內嵌登入後同流程 | 先用一般分頁測，再測內嵌 |
 | 側邊欄拿掉分頁群組後，書籤列不再新增 PersonaHub | 刪掉舊群組，開幾個服務後鎖定 |
 | 分割畫面側欄版面：拖窄入口頁是否變一行一個、極窄只剩圖示、右邊開啟中的服務有標示；App 視窗中是否退回新分頁 | 拖曳分隔線觀察 |
@@ -63,6 +64,7 @@
 |---|---|---|---|
 | Q-1 | Uber Eats、Friday影音的登入 cookie 名稱 `[待確認]` | 無法判斷是否過期、可能把已登出狀態存進去 | 使用者登入後截 DevTools → Application → Cookies（遮住 Value），補進 `services.js` 的 `authCookies` |
 | Q-2 | Friday影音的登入是否經過 fetnet.net 以外的網域 `[待確認]` | 還原可能不完整 | 同上，觀察登入流程的網域 |
+| Q-3 | GitHub 的登入 cookie 名稱 `[待確認]`（推測 `user_session`） | 同 Q-1 | 登入後看 DevTools Cookies（遮住 Value），確認後補 `authCookies` |
 
 ## 4. 下一步候選
 
@@ -75,7 +77,8 @@
 
 1. **內嵌原型**：Spotify、Netflix 可行，觀察穩定性後決定是否立新決策對個別服務推翻 R-006（實測紀錄在 D-0003）。YouTube 不內嵌（框架內一般影片崩潰）；框架內登入靠 cookie 變動即時保存
 2. 完成 §2 尚未驗證的項目，補 Q-1、Q-2
-3. 可在入口頁新增自訂服務（不用改程式碼）
+3. 可在入口頁新增自訂服務（不用改程式碼）；評估過「整個設定檔快照」取代逐一加服務（需 `<all_urls>`、DBSC 與 localStorage 服務仍要例外），使用者暫緩（2026-12-14）
+4. 日常（已登入 Google 的）設定檔不納入：Google 受 DBSC 無法還原、清 Google cookie 會登出所有 Google 服務（D-0001、D-0004、R-007）
 
 ## 5. 備忘
 
