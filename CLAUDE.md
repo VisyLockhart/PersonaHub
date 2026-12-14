@@ -6,6 +6,8 @@
 
 自動載入下面三份；個別決策檔需要時才讀。提方案前先查否決清單，不重提已否決的做法。
 
+自動載入的四份（本檔與下面三份）合計上限 80 KB，單檔建議上限：`CLAUDE.md` 12 KB、`STATUS.md` 15 KB、`DECISIONS.md` 40 KB、`CONVENTIONS.md` 15 KB。超過時把只在特定時候用得到的內容移到不自動載入的檔案（否決清單 → `docs/REJECTED.md`；特定領域的慣例、踩過的坑 → `docs/conventions/`），原處留轉址，並在這裡寫明何時讀哪一份。`STATUS.md` 不寫版本說明（D-0008）。
+
 @docs/STATUS.md
 @docs/DECISIONS.md
 @docs/CONVENTIONS.md

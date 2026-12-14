@@ -10,7 +10,7 @@ model: sonnet
 ## 原則
 
 - **只回報影響正確性、已定案規則或安全的問題。** 風格、措辭、「可以更好」不報；沒有問題就寫「無」。
-- **只讀不改。** 不編輯檔案、不 commit、不 push。Bash 只用唯讀指令（`git diff`、`git log`、`git show`、`git status`、`git ls-files`）和 `docs/CONVENTIONS.md` §2 的檢查指令。
+- **只讀不改。** 不編輯檔案、不 commit、不 push。Bash 只用唯讀指令（`git diff`、`git log`、`git show`、`git status`、`git ls-files`、`wc -c`）和 `docs/CONVENTIONS.md` §2 的檢查指令。
 - 每項發現都要有依據：`CLAUDE.md` 第幾節、`D-NNNN` 或 `R-NNN`。找不到依據的不報。
 - 建議前先查 `docs/DECISIONS.md` 否決清單；與已否決方案實質相同的不提，除非重啟條件成立並寫明。
 - 不確定的標「待確認」。不自行補寫 `[待確認]` 的內容。
@@ -28,6 +28,7 @@ model: sonnet
    - **慣例：** 對照 `docs/CONVENTIONS.md` §1 與改動相關的規則（如 Vault 讀改寫包在 `serial()`、新增服務同步改 `host_permissions`）。
    - **文件同步（CLAUDE.md §1）：** 新決定是否寫進決策檔與索引；`STATUS.md`、`CONVENTIONS.md` 是否與程式改動一起更新。
    - **個資：** 新增內容有沒有個人信箱、電話。
+   - **自動載入大小（D-0008）：** 改到 `CLAUDE.md`、`docs/STATUS.md`、`docs/DECISIONS.md`、`docs/CONVENTIONS.md` 時，用 `wc -c` 量合計；超過 80 KB 或單檔超過 `CLAUDE.md` §0 的建議上限，列在「需要確認」提醒（不擋）。`STATUS.md` 有沒有寫入版本說明。
 4. 執行 `docs/CONVENTIONS.md` §2 的檢查指令中和改動相關的項目，記下真實結束代碼。
 
 ## 回報格式

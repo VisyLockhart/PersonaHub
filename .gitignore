@@ -9,6 +9,8 @@
 # Claude Code 個人本機設定
 .claude/settings.local.json
 CLAUDE.local.md
+# 桌面版預覽伺服器設定：內容依各台電腦的路徑，不進 git（D-0008）
+.claude/launch.json
 
 # 作業系統與編輯器
 .DS_Store
