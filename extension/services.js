@@ -117,7 +117,8 @@ export const SERVICES = [
     embed: false,
     embedLogin: false,
   },
-  // Meta 三個服務:登入 cookie 名稱是公開慣例,尚待實測確認;Device bound sessions [待確認]
+  // Meta 三個服務:2026-12-14 實測 Device bound sessions 都沒有工作階段,鎖定→解鎖點卡片還原為已登入,
+  // 所以照常保存、還原(登入 cookie 名稱不對的話不會存快照、還原時會開登入頁,實測沒有)
   // 防嵌入標頭(frame-ancestors)嚴格,不內嵌
   {
     id: 'facebook',
