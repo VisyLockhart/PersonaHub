@@ -111,9 +111,9 @@ export const SERVICES = [
     loginUrl: 'https://github.com/login',
     domains: ['github.com'],
     origins: ['https://github.com', 'https://gist.github.com'],
-    // [待確認] 登入 cookie 名稱(推測 user_session),實測前留空、不做登入判斷。見 STATUS Q-3
-    authCookies: [],
-    // [待確認] 是否有 Device bound session;有就改 noRestore(D-0004)
+    // 2026-12-14 實測:github.com 有 user_session、__Host-user_session_same_site、logged_in、dotcom_user;
+    // Device bound sessions 沒有工作階段,所以照常保存、還原
+    authCookies: ['user_session'],
     embed: false,
     embedLogin: false,
   },

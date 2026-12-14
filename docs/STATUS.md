@@ -29,6 +29,7 @@
 - 側邊欄原型：放左邊、解鎖、點服務切換或開分頁、標示跟著主畫面（含點分頁列）、關閉後按圖示叫回都正常；觀察到側邊欄標題列與分頁列是淺色、入口頁頂端留白過多（2026-11-21）
 - 分割畫面：Spotify、Claude（側欄正常）、YouTube 在右邊正常；點別的服務會換掉右邊（2026-11-21）
 - Claude：登入 cookie 為 `sessionKey`；有 Device bound session，比照 D-0004 不還原；內嵌可用但沒有左側欄，`user-sidebar-visible-on-load` 改 SameSite=None 無效（2026-11-21）
+- GitHub：登入 cookie 為 `user_session`；Device bound sessions 無工作階段，照常還原（2026-12-14）
 - Discord：內嵌可用；鎖定後登出（2026-11-21）
 - 內嵌原型：Spotify、Netflix 能內嵌並播放；YouTube 一般影片在框架內崩潰（一般分頁可播），已改回不內嵌
 - 建立主密碼、解鎖、入口頁顯示
@@ -50,7 +51,7 @@
 | 服務卡片 `_favicon` 圖示、主題切換、設定頁「返回」修正 | 入口頁實際操作 |
 | Spotify：解鎖後點卡片還原為已登入；未鎖定直接關閉瀏覽器，重開後自動清除 | README 的測試步驟 |
 | Netflix、YouTube、Uber Eats、Friday影音 的保存、還原、清除 | 逐一測試 |
-| GitHub（2026-12-14 新增）：先看 DevTools → Application → Device bound sessions 有無工作階段（有就改 `noRestore`）；登入後自動保存→鎖定登出→解鎖點卡片是否已登入、是否要求 email 驗證或 2FA | 重新載入外掛後，在測試設定檔登入 GitHub |
+| GitHub：鎖定是否登出；解鎖點卡片是否已登入、是否要求 email 驗證或 2FA | 鎖定→解鎖點卡片 |
 | Discord localStorage 還原（D-0005）：一般分頁登入→鎖定→解鎖點卡片是否已登入；內嵌登入後同流程 | 先用一般分頁測，再測內嵌 |
 | 側邊欄拿掉分頁群組後，書籤列不再新增 PersonaHub | 刪掉舊群組，開幾個服務後鎖定 |
 | 分割畫面側欄版面：拖窄入口頁是否變一行一個、極窄只剩圖示、右邊開啟中的服務有標示；App 視窗中是否退回新分頁 | 拖曳分隔線觀察 |
@@ -64,7 +65,6 @@
 |---|---|---|---|
 | Q-1 | Uber Eats、Friday影音的登入 cookie 名稱 `[待確認]` | 無法判斷是否過期、可能把已登出狀態存進去 | 使用者登入後截 DevTools → Application → Cookies（遮住 Value），補進 `services.js` 的 `authCookies` |
 | Q-2 | Friday影音的登入是否經過 fetnet.net 以外的網域 `[待確認]` | 還原可能不完整 | 同上，觀察登入流程的網域 |
-| Q-3 | GitHub 的登入 cookie 名稱 `[待確認]`（推測 `user_session`） | 同 Q-1 | 登入後看 DevTools Cookies（遮住 Value），確認後補 `authCookies` |
 
 ## 4. 下一步候選
 
