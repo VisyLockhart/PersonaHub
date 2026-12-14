@@ -272,7 +272,7 @@ async function status() {
 
 async function setup({ password }) {
   if (await getVault()) throw new Error('Vault 已存在');
-  if (!password || password.length < 12) throw new Error('主密碼至少 12 個字元');
+  if (!password || password.length < 8) throw new Error('主密碼至少 8 個字元');
   const salt = C.randomBytes(16);
   const key = await C.deriveKey(password, salt);
   await chrome.storage.local.set({
