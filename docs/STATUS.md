@@ -52,6 +52,7 @@
 | 服務卡片 `_favicon` 圖示、主題切換、設定頁「返回」修正 | 入口頁實際操作 |
 | Spotify：解鎖後點卡片還原為已登入；未鎖定直接關閉瀏覽器，重開後自動清除 | README 的測試步驟 |
 | Netflix、YouTube、Uber Eats、Friday影音 的保存、還原、清除 | 逐一測試 |
+| Facebook、Instagram、Threads（2026-12-14 新增）：登入 cookie 是否為 `c_user`／`xs`、`sessionid`；Device bound sessions 是否有工作階段（有就改 `noRestore`）；鎖定後登出、解鎖點卡片還原為已登入；Instagram 與 Threads 共用帳號，還原其一是否影響另一個 | DevTools → Application → Cookies 與 Device bound sessions，再鎖定→解鎖點卡片 |
 | 鎖定前的分頁開回（D-0011）其餘情況：開回後再點一次只切過去、不重複開；需要登入的服務（YouTube）登入後再點卡片才開回。只記一般視窗的分頁，App 視窗／popup 裡的服務分頁鎖定時會關掉但不記（D-0011） | 鎖定→解鎖點卡片 |
 | Discord localStorage 還原（D-0005）：一般分頁登入→鎖定→解鎖點卡片是否已登入；內嵌登入後同流程 | 先用一般分頁測，再測內嵌 |
 | 側邊欄拿掉分頁群組後，書籤列不再新增 PersonaHub | 刪掉舊群組，開幾個服務後鎖定 |

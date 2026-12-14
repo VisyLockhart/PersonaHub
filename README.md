@@ -7,7 +7,7 @@
 - 分頁接得回來：鎖定時關掉的服務分頁會加密記進 Vault，解鎖後點該服務卡片就開回原本的分頁。
 - 過期也不麻煩：登入過期時會自動打開官方登入頁，登入完成後自動存回 Vault。
 
-目前支援：Spotify、Netflix、YouTube、Uber Eats、Friday影音、Claude、Discord、GitHub。
+目前支援：Spotify、Netflix、YouTube、Uber Eats、Friday影音、Claude、Discord、GitHub、Facebook、Instagram、Threads。
 
 ## 安裝
 

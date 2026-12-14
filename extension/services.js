@@ -117,6 +117,46 @@ export const SERVICES = [
     embed: false,
     embedLogin: false,
   },
+  // Meta 三個服務:登入 cookie 名稱是公開慣例,尚待實測確認;Device bound sessions [待確認]
+  // 防嵌入標頭(frame-ancestors)嚴格,不內嵌
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    color: '#0866FF',
+    url: 'https://www.facebook.com/',
+    loginUrl: 'https://www.facebook.com/login/',
+    domains: ['facebook.com'],
+    origins: ['https://www.facebook.com', 'https://m.facebook.com'],
+    authCookies: ['c_user', 'xs'],
+    embed: false,
+    embedLogin: false,
+  },
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    color: '#E1306C',
+    url: 'https://www.instagram.com/',
+    loginUrl: 'https://www.instagram.com/accounts/login/',
+    domains: ['instagram.com'],
+    origins: ['https://www.instagram.com'],
+    authCookies: ['sessionid'],
+    embed: false,
+    embedLogin: false,
+  },
+  {
+    id: 'threads',
+    name: 'Threads',
+    // 品牌色是黑色,深色主題看不到,改用中性灰(同 GitHub)
+    color: '#8A8A8A',
+    url: 'https://www.threads.com/',
+    loginUrl: 'https://www.threads.com/login',
+    // 2025 年由 threads.net 改為 threads.com,舊網域仍會轉址,兩個都保存
+    domains: ['threads.com', 'threads.net'],
+    origins: ['https://www.threads.com', 'https://www.threads.net'],
+    authCookies: ['sessionid'],
+    embed: false,
+    embedLogin: false,
+  },
 ];
 
 export function serviceById(id) {

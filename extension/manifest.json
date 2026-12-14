@@ -17,7 +17,11 @@
     "*://*.fetnet.net/*",
     "*://*.claude.ai/*",
     "*://*.discord.com/*",
-    "*://*.github.com/*"
+    "*://*.github.com/*",
+    "*://*.facebook.com/*",
+    "*://*.instagram.com/*",
+    "*://*.threads.com/*",
+    "*://*.threads.net/*"
   ],
   "side_panel": { "default_path": "hub.html?panel=1" },
   "background": {
