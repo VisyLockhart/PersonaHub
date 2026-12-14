@@ -8,10 +8,13 @@ const views = ['setup', 'unlock', 'hub', 'settings'];
 let current = null;
 let shown = null;
 
-// 主題:system / light / dark。不是機密,存在 chrome.storage.local。
+// 主題:system / light / dark / cyber。不是機密,存在 chrome.storage.local。
 // 另存一份在 localStorage,頁面載入時可以同步套用,減少閃爍。
+const THEMES = ['light', 'dark', 'cyber'];
+const isCyber = () => document.documentElement.dataset.theme === 'cyber';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function applyTheme(theme) {
-  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  if (THEMES.includes(theme)) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
   const radio = document.querySelector(`#theme input[value="${theme}"]`) ?? document.querySelector('#theme input[value="system"]');
   radio.checked = true;
@@ -78,11 +81,19 @@ function faviconUrl(pageUrl) {
 }
 
 // 卡片框線跟著游標發光(Border Spotlight);rAF 節流,只在游標位於卡片區時計算
+// 賽博主題另外讓背景格線在游標附近亮起(聚光網格),座標寫在根元素
 let spot = null;
 document.addEventListener('pointermove', (e) => {
-  if (spot || !e.target.closest?.('#grid')) return;
+  if (spot) return;
+  const onGrid = e.target.closest?.('#grid');
+  if (!onGrid && !isCyber()) return;
   spot = requestAnimationFrame(() => {
     spot = null;
+    if (isCyber() && !reducedMotion.matches) {
+      document.documentElement.style.setProperty('--gx', `${e.clientX}px`);
+      document.documentElement.style.setProperty('--gy', `${e.clientY}px`);
+    }
+    if (!onGrid) return;
     for (const card of document.querySelectorAll('.svc')) {
       const r = card.getBoundingClientRect();
       card.style.setProperty('--mx', `${e.clientX - r.left}px`);

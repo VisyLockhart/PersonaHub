@@ -25,3 +25,6 @@ tmp/
 
 # Chrome 主題快取（載入 theme/ 時產生）
 *.pak
+
+# 主題草稿（pwa-theme），不進版控
+drafts/

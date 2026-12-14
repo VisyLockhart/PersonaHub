@@ -1,0 +1,116 @@
+/*
+ * PersonaHub 賽博主題（D-0010）：冰藍 HUD＋終端掃描線。
+ * 只在 :root[data-theme="cyber"] 生效；其他主題不受影響。
+ * 常駐動畫最多 3 種：掃描亮帶、開啟中服務的脈動、輸入游標。其餘只在滑過或事件時播一次。
+ * 減少動態：hub.css 的全域規則會停掉所有動畫與過場。
+ * 字體只用系統內建，不從外部載入。
+ */
+:root[data-theme="cyber"] {
+  --bg: #060b14;
+  --surface: #0b1626;
+  --surface-2: #0f1d31;
+  --ink: #e6f7ff;
+  --muted: #7fa3bd;
+  --line: #1d3d5c;
+  --steel: #3aa6c4;
+  --accent: #2de2ff;
+  --gold: #2de2ff;
+  --gold-ink: #02121a;
+  --brass: #c6a663;
+  --danger: #ff5c84;
+  --ok: #4dffc3;
+  --warn: #ffc24d;
+  --rivet: #dfeaf2;
+  --rivet-ink: #06101c;
+  --logo-shade: #060b14;
+  --focus: #2de2ff;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Microsoft JhengHei UI", monospace;
+  --cut: 10px;
+  --chamfer: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  --gx: -999px;
+  --gy: -999px;
+  color-scheme: dark;
+}
+
+/* ---------- 背景：細格線＋聚光網格＋掃描線（F1＋F4） ---------- */
+[data-theme="cyber"] body {
+  background:
+    linear-gradient(rgba(45, 226, 255, .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(45, 226, 255, .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(900px 420px at 80% -200px, rgba(45, 226, 255, .14), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme="cyber"] header, [data-theme="cyber"] main { position: relative; z-index: 1; }
+/* 聚光網格：同樣的格線用強調色，只露出游標附近（座標由 hub.js 寫入 --gx、--gy） */
+[data-theme="cyber"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(45, 226, 255, .5) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(45, 226, 255, .5) 1px, transparent 1px) 0 0 / 24px 24px;
+  -webkit-mask: radial-gradient(160px circle at var(--gx) var(--gy), #000, transparent 75%);
+  mask: radial-gradient(160px circle at var(--gx) var(--gy), #000, transparent 75%);
+}
+/* 掃描線：蓋在最上層，不影響點擊 */
+[data-theme="cyber"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, .18) 2px 3px);
+}
+/* 掃描亮帶：每 6 秒由上往下掃過（常駐 1/3） */
+[data-theme="cyber"]::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 120px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgba(45, 226, 255, .06), transparent);
+  transform: translateY(-120px);
+  animation: cyber-sweep 6s linear infinite;
+}
+@keyframes cyber-sweep { to { transform: translateY(100vh); } }
+
+/* ---------- 頁首品牌（G1＋G4） ---------- */
+[data-theme="cyber"] h1 { font-style: normal; letter-spacing: .03em; }
+/* 徽記放進切角框：padding 區塗強調色當框線 */
+[data-theme="cyber"] h1 img {
+  border-radius: 0;
+  padding: 2px;
+  background: linear-gradient(var(--bg), var(--bg)) content-box, var(--accent);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  box-shadow: none;
+}
+/* 「Hub」維持黃銅金，開頁時像霓虹燈管通電（只播一次） */
+[data-theme="cyber"] h1 span {
+  color: var(--brass);
+  text-shadow: 0 0 4px color-mix(in srgb, var(--brass) 70%, transparent), 0 0 14px color-mix(in srgb, var(--brass) 40%, transparent);
+  animation: cyber-neon 1.4s linear both;
+}
+@keyframes cyber-neon {
+  0%, 18%, 22%, 30%, 34% { opacity: .15; text-shadow: none; }
+  20%, 32%, 100% { opacity: 1; }
+}
+
+/* ---------- 共用控制項：去圓角、等寬字 ---------- */
+[data-theme="cyber"] .theme,
+[data-theme="cyber"] .seg-track { border-radius: 0; }
+[data-theme="cyber"] .theme span,
+[data-theme="cyber"] .seg-track span,
+[data-theme="cyber"] .seg-thumb { border-radius: 0; }
+[data-theme="cyber"] .theme span { font-family: var(--font-mono); font-weight: 600; }
+[data-theme="cyber"] #msg { font-family: var(--font-mono); font-size: 13px; }
+[data-theme="cyber"] #msg:not(:empty)::before { content: "$ "; color: var(--accent); }
+[data-theme="cyber"] input, [data-theme="cyber"] select { border-radius: 0; caret-color: var(--accent); }
+[data-theme="cyber"] input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+[data-theme="cyber"] .switch .track { border-radius: 0; }
+[data-theme="cyber"] .switch .track::after { border-radius: 0; }
