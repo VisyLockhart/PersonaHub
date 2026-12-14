@@ -4,6 +4,7 @@
 
 - 不用每天重新登入：登入狀態（cookie）用你的主密碼加密保存，點服務卡片就還原，直接是已登入狀態。
 - 不留痕跡：鎖定時清掉這些服務的 cookie、localStorage 和 IndexedDB，並關閉相關分頁。
+- 分頁接得回來：鎖定時關掉的服務分頁會加密記進 Vault，解鎖後點該服務卡片就開回原本的分頁。
 - 過期也不麻煩：登入過期時會自動打開官方登入頁，登入完成後自動存回 Vault。
 
 目前支援：Spotify、Netflix、YouTube、Uber Eats、Friday影音、Claude、Discord、GitHub。
