@@ -179,3 +179,85 @@
   [data-theme="cyber"] .svc::before { display: none; }
   [data-theme="cyber"] .svc .logo img, [data-theme="cyber"] .svc .initial { border-radius: 1px; }
 }
+
+/* ---------- 按鈕（B4）：主要按鈕滑過時邊框從左上角順時針畫出 ---------- */
+[data-theme="cyber"] button { border-radius: 0; font-family: var(--font-mono); letter-spacing: .04em; }
+[data-theme="cyber"] button.link { font-family: var(--font-body); letter-spacing: normal; }
+[data-theme="cyber"] button.ghost:hover { border-color: var(--accent); color: var(--accent); }
+[data-theme="cyber"] button:not(.ghost):not(.danger):not(.link):not(.open):not(.tab):not(.tab-open):not(.tab-close) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  color: var(--ink);
+  transition: transform .1s, color .2s;
+}
+/* 不用既有的金屬光澤，改用四段邊框 */
+[data-theme="cyber"] button:not(.ghost):not(.danger):not(.link):not(.open)::after { display: none; }
+[data-theme="cyber"] button:not(.ghost):not(.danger):not(.link):not(.open):not(.tab):not(.tab-open):not(.tab-close)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left top / 0 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) right top / 2px 0 no-repeat,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 0 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 2px 0 no-repeat;
+}
+[data-theme="cyber"] button:not(.ghost):not(.danger):not(.link):not(.open):not(.tab):not(.tab-open):not(.tab-close):hover:not(:disabled) {
+  color: var(--accent);
+  transition-delay: 0s, .7s;
+}
+[data-theme="cyber"] button:not(.ghost):not(.danger):not(.link):not(.open):not(.tab):not(.tab-open):not(.tab-close):hover:not(:disabled)::before {
+  animation: cyber-draw .72s linear forwards;
+}
+@keyframes cyber-draw {
+  25% { background-size: 100% 2px, 2px 0, 0 2px, 2px 0; }
+  50% { background-size: 100% 2px, 2px 100%, 0 2px, 2px 0; }
+  75% { background-size: 100% 2px, 2px 100%, 100% 2px, 2px 0; }
+  100% { background-size: 100% 2px, 2px 100%, 100% 2px, 2px 100%; }
+}
+
+/* ---------- 表單卡（E1）：切角、// 標題、聚焦時的方塊游標 ---------- */
+[data-theme="cyber"] .card {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--chamfer);
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 0 color-mix(in srgb, var(--accent) 60%, transparent);
+}
+[data-theme="cyber"] .card h2::before { content: "// "; color: var(--accent); }
+[data-theme="cyber"] .card label:has(> input[type="password"]) { position: relative; }
+/* 輸入游標（常駐 3/3，只在密碼欄聚焦時） */
+[data-theme="cyber"] .card label:has(> input[type="password"]:focus)::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 13px;
+  width: 9px;
+  height: 18px;
+  background: var(--accent);
+  animation: cyber-blink 1s steps(1) infinite;
+  pointer-events: none;
+}
+@keyframes cyber-blink { 50% { opacity: 0; } }
+
+/* 密碼錯誤（E3）：輸入框紅青色錯位抖動，取代左右晃動 */
+[data-theme="cyber"] .shake { animation: none; }
+[data-theme="cyber"] .shake input { animation: cyber-glitch .45s steps(3); }
+@keyframes cyber-glitch {
+  0% { transform: translate(-3px, 0); box-shadow: 3px 0 0 var(--danger), -3px 0 0 var(--accent); }
+  33% { transform: translate(3px, 1px); box-shadow: -3px 0 0 var(--danger), 3px 0 0 var(--accent); }
+  66% { transform: translate(-1px, -1px); }
+  100% { transform: none; box-shadow: none; }
+}
+
+/* 鎖定並登出（I1）：服務列表切成橫向切片錯開後消失；由 hub.js 加上 .locking */
+[data-theme="cyber"] .locking { animation: cyber-slice .48s steps(5) forwards; }
+@keyframes cyber-slice {
+  0% { clip-path: inset(0 0 70% 0); transform: translateX(-8px); filter: drop-shadow(4px 0 var(--danger)) drop-shadow(-4px 0 var(--accent)); }
+  20% { clip-path: inset(30% 0 40% 0); transform: translateX(6px); }
+  40% { clip-path: inset(60% 0 8% 0); transform: translateX(-4px); }
+  60% { clip-path: inset(12% 0 55% 0); transform: translateX(5px); }
+  80% { clip-path: inset(0); transform: none; opacity: .4; filter: none; }
+  100% { clip-path: inset(0); opacity: 0; }
+}

@@ -307,11 +307,24 @@ $('#btn-reset').addEventListener('click', () => {
   });
 });
 
+// 賽博主題鎖定過場:服務列表故障切片後消失(減少動態時略過)
+async function lockTransition() {
+  if (!isCyber() || reducedMotion.matches || current !== 'hub') return;
+  const hub = $('#view-hub');
+  hub.classList.add('locking'); // 播完停在透明,等鎖定完成、畫面切走後才拿掉
+  await new Promise((r) => setTimeout(r, 480));
+}
+
 $('#btn-lock').addEventListener('click', () =>
   busy($('#btn-lock'), async () => {
-    await send('lock');
-    current = null;
-    await refresh('已保存、鎖定並登出所有服務');
+    try {
+      await lockTransition();
+      await send('lock');
+      current = null;
+      await refresh('已保存、鎖定並登出所有服務');
+    } finally {
+      $('#view-hub').classList.remove('locking');
+    }
   }),
 );
 
