@@ -29,7 +29,7 @@
 - 側邊欄原型：放左邊、解鎖、點服務切換或開分頁、標示跟著主畫面（含點分頁列）、關閉後按圖示叫回都正常；觀察到側邊欄標題列與分頁列是淺色、入口頁頂端留白過多（2026-11-21）
 - 分割畫面：Spotify、Claude（側欄正常）、YouTube 在右邊正常；點別的服務會換掉右邊（2026-11-21）
 - Claude：登入 cookie 為 `sessionKey`；有 Device bound session，比照 D-0004 不還原；內嵌可用但沒有左側欄，`user-sidebar-visible-on-load` 改 SameSite=None 無效（2026-11-21）
-- Facebook、Instagram、Threads：Device bound sessions 都沒有工作階段；鎖定→解鎖點卡片還原為已登入（登入 cookie `c_user`/`xs`、`sessionid` 因此間接確認）（2026-12-14）
+- Facebook、Instagram、Threads：Device bound sessions 都沒有工作階段；鎖定→解鎖點卡片還原為已登入（登入 cookie `c_user`/`xs`、`sessionid` 因此間接確認）；Instagram 與 Threads 登入互不影響，要各自登入（2026-12-14）
 - 鎖定前的分頁開回（D-0011）：GitHub 多個分頁（含釘選）鎖定→解鎖點卡片，分頁、順序、釘選都正確（2026-12-14）
 - GitHub：登入 cookie 為 `user_session`；Device bound sessions 無工作階段；鎖定後登出、解鎖點卡片還原為已登入（2026-12-14）
 - Discord：內嵌可用；鎖定後登出（2026-11-21）
@@ -53,7 +53,7 @@
 | 服務卡片 `_favicon` 圖示、主題切換、設定頁「返回」修正 | 入口頁實際操作 |
 | Spotify：解鎖後點卡片還原為已登入；未鎖定直接關閉瀏覽器，重開後自動清除 | README 的測試步驟 |
 | Netflix、YouTube、Uber Eats、Friday影音 的保存、還原、清除 | 逐一測試 |
-| Instagram 與 Threads 共用帳號：還原其一是否影響另一個 | 只開其中一個服務的卡片，看另一個是否也已登入 |
+| Instagram 還原後每次跳「開啟通知」對話框：把 Chrome 網站設定的 instagram.com 通知設為「封鎖」後是否不再跳 | 網址列左側網站資訊 → 通知 → 封鎖，再鎖定→解鎖點卡片 |
 | 鎖定前的分頁開回（D-0011）其餘情況：開回後再點一次只切過去、不重複開；需要登入的服務（YouTube）登入後再點卡片才開回。只記一般視窗的分頁，App 視窗／popup 裡的服務分頁鎖定時會關掉但不記（D-0011） | 鎖定→解鎖點卡片 |
 | Discord localStorage 還原（D-0005）：一般分頁登入→鎖定→解鎖點卡片是否已登入；內嵌登入後同流程 | 先用一般分頁測，再測內嵌 |
 | 側邊欄拿掉分頁群組後，書籤列不再新增 PersonaHub | 刪掉舊群組，開幾個服務後鎖定 |
