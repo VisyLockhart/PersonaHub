@@ -114,3 +114,68 @@
 [data-theme="cyber"] input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 [data-theme="cyber"] .switch .track { border-radius: 0; }
 [data-theme="cyber"] .switch .track::after { border-radius: 0; }
+
+/* ---------- 服務卡（A1）：切角＋服務色從左緣漸層＋右下代碼 ---------- */
+[data-theme="cyber"] .svc {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--chamfer);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--svc) 24%, var(--surface)), var(--surface) 60%);
+  box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px color-mix(in srgb, var(--svc) 22%, var(--line));
+}
+[data-theme="cyber"] .svc .logo {
+  background: none;
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--svc) 30%, transparent);
+}
+/* 圖示底座改成方形淺色底板（深色背景上各家圖示仍看得清楚） */
+[data-theme="cyber"] .svc .logo img,
+[data-theme="cyber"] .svc .initial {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--svc) 70%, transparent);
+}
+[data-theme="cyber"] .svc .name { font-style: normal; letter-spacing: .02em; }
+[data-theme="cyber"] .svc .state { font-family: var(--font-mono); font-size: 12px; }
+/* 代碼：SESS/01（已保存）、DBSC（裝置綁定）、NULL（未保存）；由 hub.js 寫入 data-code */
+[data-theme="cyber"] .svc::before {
+  content: attr(data-code);
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: .12em;
+  color: var(--muted);
+  pointer-events: none;
+}
+/* 滑過（H1）：游標附近的邊框亮起強調色，不再浮起 */
+[data-theme="cyber"] .svc::after {
+  border-radius: 0;
+  background: radial-gradient(150px circle at var(--mx, -999px) var(--my, -999px), var(--accent), transparent 70%);
+}
+[data-theme="cyber"] .svc:hover:not(:has(:disabled)) {
+  transform: none;
+  box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px color-mix(in srgb, var(--svc) 22%, var(--line)), inset 0 0 40px -20px var(--accent);
+}
+
+/* 開啟中（D1）：內框發光＋圖示脈動（常駐 2/3）；切角會裁掉外陰影，所以都用 inset */
+[data-theme="cyber"] .svc.active {
+  box-shadow: inset 2px 0 0 var(--svc), inset 0 0 0 1px var(--accent), inset 0 0 22px -8px var(--accent);
+}
+[data-theme="cyber"] .svc.active .logo img,
+[data-theme="cyber"] .svc.active .initial { animation: cyber-pulse 2s ease-in-out infinite; }
+@keyframes cyber-pulse {
+  50% { box-shadow: 0 0 0 1px var(--svc), 0 0 0 5px color-mix(in srgb, var(--svc) 30%, transparent); }
+}
+
+/* 進場（C4）：每張卡像 CRT 一行行畫出來；名稱的亂碼解碼由 hub.js 負責 */
+[data-theme="cyber"] .grid.enter .svc { animation: cyber-reveal .5s steps(6) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes cyber-reveal {
+  from { clip-path: polygon(var(--cut) 0, 100% 0, 100% 0, 100% 0, 0 0, 0 0); }
+  to { clip-path: var(--chamfer); }
+}
+[data-theme="cyber"] .svc .name .scr { color: var(--muted); }
+
+@media (max-width: 640px) {
+  [data-theme="cyber"] { --cut: 7px; }
+  [data-theme="cyber"] .svc::before { display: none; }
+  [data-theme="cyber"] .svc .logo img, [data-theme="cyber"] .svc .initial { border-radius: 1px; }
+}

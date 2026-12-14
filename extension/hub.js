@@ -163,9 +163,38 @@ function closeAllFrames() {
 
 $('#tabbar .home').addEventListener('click', () => selectTab('home'));
 
+// 賽博主題卡片右下的代碼:已保存依序編號、裝置綁定 DBSC、未保存 NULL
+function codeOf(s, n) {
+  if (s.noRestore) return 'DBSC';
+  if (!s.savedAt) return 'NULL';
+  return `SESS/${String(n).padStart(2, '0')}`;
+}
+
+// 賽博主題進場:服務名稱從亂碼逐字解成正確文字(只播一次;減少動態時不播)
+const GLYPHS = 'アイウエオカキクケコ#$%&*<>/01ZX';
+function decodeNames() {
+  if (!isCyber() || reducedMotion.matches) return;
+  document.querySelectorAll('#grid .svc .name').forEach((el, i) => {
+    const text = el.textContent;
+    let frame = 0;
+    const total = text.length * 2 + 8;
+    const tick = () => {
+      const done = Math.max(0, Math.floor((frame - 8) / 2));
+      el.replaceChildren(text.slice(0, done), Object.assign(document.createElement('span'), {
+        className: 'scr',
+        textContent: [...text.slice(done)].map((ch) => (ch === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join(''),
+      }));
+      if (++frame <= total) setTimeout(tick, 35);
+      else el.textContent = text;
+    };
+    setTimeout(tick, 200 + i * 80);
+  });
+}
+
 function renderGrid(services) {
   const grid = $('#grid');
   grid.replaceChildren();
+  let saved = 0;
   services.forEach((s, i) => {
     const st = stateOf(s);
     // 外層是 div,開啟與清除是兩個並列的 button(button 不能巢狀)
@@ -174,6 +203,7 @@ function renderGrid(services) {
     card.dataset.id = s.id;
     card.style.setProperty('--svc', s.color);
     card.style.setProperty('--i', i);
+    card.dataset.code = codeOf(s, s.savedAt && !s.noRestore ? ++saved : 0);
     card.innerHTML = `<span class="logo"><img alt=""></span><span class="name"></span><span class="state ${st.cls}"></span><button type="button" class="open"></button>`;
     // Chrome 內建的網站圖示快取(_favicon),不會對外連線;沒造訪過的網站會是預設地球圖示
     const img = card.querySelector('.logo img');
@@ -228,7 +258,9 @@ async function refresh(message = '') {
   else if (current !== 'settings') current = 'hub';
   if (!st.unlocked) closeAllFrames(); // 鎖定後不留任何已登入的框架
   if (st.unlocked) renderGrid(st.services);
-  $('#grid').classList.toggle('enter', current === 'hub' && shown !== 'hub');
+  const entering = current === 'hub' && shown !== 'hub';
+  $('#grid').classList.toggle('enter', entering);
+  if (entering) decodeNames();
   shown = current;
   show(current);
   say(message);
