@@ -500,6 +500,7 @@ function fillSettings(settings) {
   f.lockOnScreenLock.checked = settings.lockOnScreenLock;
   f.openMode.value = settings.openMode;
   f.embed.checked = settings.embed;
+  f.restoreAll.checked = settings.restoreAll;
 }
 
 async function refresh(message = '') {
@@ -551,6 +552,12 @@ $('#view-unlock').addEventListener('submit', (e) => {
       f.reset();
     }
     await refresh('已解鎖');
+    const st = await send('status');
+    if (st.settings.restoreAll) {
+      say('已解鎖,正在開回鎖定前的分頁…');
+      const r = await send('restoreAll');
+      say(r.notice || '已解鎖');
+    }
   });
 });
 
@@ -618,7 +625,7 @@ $('#view-settings').addEventListener('submit', (e) => {
   const f = e.target;
   busy(f.querySelector('button[type=submit]'), async () => {
     await send('settings', {
-      settings: { idleMinutes: Number(f.idleMinutes.value), lockOnScreenLock: f.lockOnScreenLock.checked, openMode: f.openMode.value, embed: f.embed.checked },
+      settings: { idleMinutes: Number(f.idleMinutes.value), lockOnScreenLock: f.lockOnScreenLock.checked, openMode: f.openMode.value, embed: f.embed.checked, restoreAll: f.restoreAll.checked },
     });
     current = 'hub';
     await refresh('設定已儲存');

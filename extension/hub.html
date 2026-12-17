@@ -58,6 +58,8 @@
       <h2>設定</h2>
       <label>閒置多久自動鎖定(分鐘,0 = 不自動鎖定)<input type="number" name="idleMinutes" min="0" max="240"></label>
       <label class="row switch"><input type="checkbox" name="lockOnScreenLock" role="switch"><span class="track" aria-hidden="true"></span>Windows 鎖定畫面(Win+L)時一併鎖定</label>
+      <label class="row switch"><input type="checkbox" name="restoreAll" role="switch"><span class="track" aria-hidden="true"></span>解鎖後自動開回鎖定前的所有分頁</label>
+      <p class="hint">關閉時,解鎖後點服務卡片才開回該服務的分頁。需要重新登入的服務不會自動開回,登入後點卡片即可。</p>
       <fieldset class="segmented">
         <legend>開啟服務的方式</legend>
         <div class="seg-track seg-4">

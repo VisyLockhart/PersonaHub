@@ -4,10 +4,10 @@ import * as C from './crypto.js';
 // ---- 儲存結構 ----
 // chrome.storage.local   { vault: {v, salt, iter, iv, ct}, settings }
 //   vault 解密後:       { services: { [id]: { cookies: [...], savedAt, hasAuth } },
-//                         tabs: { [id]: [{ url, pinned }] } }   ← 鎖定時關掉的服務分頁,點卡片開回後刪除
+//                         tabs: { [id]: [{ url, pinned, windowId, index }] } }   ← 鎖定時關掉的服務分頁,點卡片開回後刪除
 // chrome.storage.session { k: <AES 金鑰 raw b64> }   ← 有它 = 已解鎖;關閉瀏覽器自動消失
 
-const DEFAULT_SETTINGS = { idleMinutes: 15, lockOnScreenLock: true, openMode: 'split', embed: false };
+const DEFAULT_SETTINGS = { idleMinutes: 15, lockOnScreenLock: true, openMode: 'split', embed: false, restoreAll: false };
 const AUTOSAVE_MINUTES = 10;
 
 // ---------- 基本存取 ----------
@@ -382,10 +382,18 @@ function rememberTabs() {
       const svc = serviceForUrl(url);
       if (!svc) continue;
       const list = (found[svc.id] ||= []);
-      if (list.length < MAX_TABS_PER_SERVICE && !list.some((x) => x.url === url)) list.push({ url, pinned: !!t.pinned });
+      if (list.length < MAX_TABS_PER_SERVICE && !list.some((x) => x.url === url)) {
+        list.push({ url, pinned: !!t.pinned, windowId: t.windowId, index: t.index });
+      }
     }
     if (!Object.keys(found).length) return;
     const data = await loadData(key);
+    // 一次開回全部的途中又被鎖定:還沒開回的仍在舊紀錄裡,合併而不是覆蓋
+    if (restoringAll) {
+      for (const [id, list] of Object.entries(found)) {
+        list.push(...(data.tabs?.[id] || []).filter((o) => !list.some((x) => x.url === o.url)));
+      }
+    }
     data.tabs = { ...data.tabs, ...found };
     await saveData(key, data);
   });
@@ -434,17 +442,21 @@ async function lock() {
   await updateBadge();
 }
 
+// 把快照寫回瀏覽器,回傳是否仍需要登入
+async function restoreLogin(svc, data) {
+  const snap = svc.noRestore ? null : data.services[svc.id];
+  if (snap) await restoreCookies(snap.cookies, svc.frameCookies);
+  if (snap?.storage) await writeStorage(svc, snap.storage);
+  const auth = svc.storage ? !!snap?.storage : hasAuthCookie(svc, await readCookies(svc));
+  return auth === false;
+}
+
 async function openService({ id, panel }, sender) {
   await requireKey();
   const svc = serviceById(id);
   if (!svc) throw new Error('未知的服務');
   const data = await loadData(await getKey());
-  const snap = svc.noRestore ? null : data.services[id];
-  if (snap) await restoreCookies(snap.cookies, svc.frameCookies);
-  if (snap?.storage) await writeStorage(svc, snap.storage);
-
-  const auth = svc.storage ? !!snap?.storage : hasAuthCookie(svc, await readCookies(svc));
-  const needsLogin = auth === false;
+  const needsLogin = await restoreLogin(svc, data);
   const url = needsLogin ? svc.loginUrl : svc.url;
 
   // 上次鎖定時關掉的分頁:已登入才開回(需要登入時保留紀錄,登入後再點一次卡片開回)
@@ -536,6 +548,116 @@ async function reopenTabs(saved, svc) {
   target ||= existing;
   if (target) await chrome.tabs.update(target.id, { active: true });
   return { panel: true, notice: restored ? `已開回 ${svc.name} 鎖定前的 ${restored} 個分頁` : `${todo.length ? '已開啟' : '已切到'} ${svc.name}` };
+}
+
+// 解鎖後一次開回所有服務鎖定前的分頁(設定 restoreAll,預設關,D-0013)。由入口頁在解鎖成功後呼叫。
+// 需要登入的服務不開、保留紀錄,登入後點卡片才開回。開完才刪紀錄,中途失敗的留著。
+let restoringAll = null;
+function restoreAllTabs() {
+  restoringAll ||= doRestoreAll().finally(() => {
+    restoringAll = null;
+  });
+  return restoringAll;
+}
+
+async function doRestoreAll() {
+  if (!(await getSettings()).restoreAll) return {};
+  const data = await loadData(await requireKey());
+  const needLogin = [];
+  const todo = [];
+  const failed = {};
+  for (const svc of SERVICES.filter((s) => data.tabs?.[s.id]?.length)) {
+    try {
+      if (await restoreLogin(svc, data)) {
+        needLogin.push(svc.name);
+        continue;
+      }
+    } catch (e) {
+      console.warn('還原登入失敗', svc.id, e);
+      needLogin.push(svc.name);
+      continue;
+    } finally {
+      // 還原途中又被鎖定:剛寫回的登入要清掉
+      if (!(await getKey()) && !svc.keepOnLock) await wipeService(svc);
+    }
+    failed[svc.id] = [];
+    todo.push(...data.tabs[svc.id].map((t) => ({ ...t, id: svc.id })));
+  }
+
+  // 依鎖定前的視窗與位置排序,各服務交錯的順序才會一樣
+  todo.sort((a, b) => (a.windowId ?? 0) - (b.windowId ?? 0) || (a.index ?? 0) - (b.index ?? 0));
+  const placer = await windowPlacer(todo);
+  let opened = 0;
+  for (const t of todo) {
+    if (!(await getKey())) return {}; // 又被鎖定:停手,紀錄還在 Vault
+    try {
+      const tab = await placer(t);
+      if (tab) opened++;
+      if (tab && !(await getKey())) {
+        await chrome.tabs.remove(tab.id).catch(() => {});
+        return {};
+      }
+    } catch (e) {
+      console.warn('開回分頁失敗', t.id, e);
+      failed[t.id].push({ url: t.url, pinned: t.pinned, windowId: t.windowId, index: t.index });
+    }
+  }
+
+  await serial(async () => {
+    const key = await getKey();
+    if (!key) return;
+    const now = await loadData(key);
+    for (const [id, list] of Object.entries(failed)) {
+      if (list.length) now.tabs = { ...now.tabs, [id]: list };
+      else if (now.tabs) delete now.tabs[id];
+    }
+    await saveData(key, now);
+  });
+  const failures = Object.values(failed).flat().length;
+  const parts = [];
+  if (opened) parts.push(`已開回鎖定前的 ${opened} 個分頁`);
+  if (failures) parts.push(`${failures} 個開回失敗,點服務卡片可再試`);
+  if (needLogin.length) parts.push(`${needLogin.join('、')} 需要先登入,登入後點卡片開回`);
+  return { notice: parts.join(';') };
+}
+
+// 決定每個分頁開在哪個視窗:原視窗還在就開回原視窗;不在(例如重開瀏覽器)時,
+// 第一個舊視窗用目前的視窗,其餘各開一個新視窗。回傳的函式開一個分頁,已開著的網址回傳 null。
+async function windowPlacer(todo) {
+  const wins = await chrome.windows.getAll({ windowTypes: ['normal'], populate: true });
+  const focused = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  const openUrls = new Set(wins.flatMap((w) => w.tabs.map(tabUrl)));
+  const newTabs = new Map(); // windowId -> 可直接取代的新分頁
+  for (const w of wins) {
+    const active = w.tabs.find((t) => t.active);
+    if (active && /^chrome:\/\/(newtab|new-tab-page)\//.test(tabUrl(active))) newTabs.set(w.id, active.id);
+  }
+  const map = new Map(wins.map((w) => [w.id, w.id])); // 舊視窗 id -> 實際視窗 id
+  const claimed = new Set(todo.map((t) => t.windowId).filter((id) => map.has(id)));
+
+  return async ({ url, pinned, windowId }) => {
+    if (openUrls.has(url)) return null;
+    if (!map.has(windowId) && focused && (windowId == null || !claimed.has(focused.id))) {
+      map.set(windowId, focused.id);
+      claimed.add(focused.id);
+    }
+    let tab;
+    if (!map.has(windowId)) {
+      const win = await chrome.windows.create({ url, type: 'normal', focused: false });
+      map.set(windowId, win.id);
+      tab = win.tabs[0];
+      if (pinned) await chrome.tabs.update(tab.id, { pinned });
+    } else {
+      const target = map.get(windowId);
+      const blank = newTabs.get(target);
+      newTabs.delete(target);
+      tab = blank
+        ? await chrome.tabs.update(blank, { url, pinned })
+        : await chrome.tabs.create({ windowId: target, url, pinned, active: false });
+    }
+    openUrls.add(url);
+    return tab;
+  };
 }
 
 // [實驗] 分割畫面(Chrome 155+):入口頁在左,服務分頁在右。
@@ -706,6 +828,7 @@ const HANDLERS = {
   lock,
   save: saveNow,
   open: openService,
+  restoreAll: restoreAllTabs,
   forget,
   settings: saveSettings,
   reset: resetAll,
