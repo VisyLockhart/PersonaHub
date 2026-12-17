@@ -1,4 +1,4 @@
-import { SERVICES, serviceById, serviceForUrl } from './services.js';
+import { SERVICES, LOCK_ALLOW_REGEX, blockedWhileLocked, serviceById, serviceForUrl } from './services.js';
 import * as C from './crypto.js';
 
 // ---- 儲存結構 ----
@@ -246,6 +246,70 @@ function captureServices(svcs) {
   });
 }
 
+// ---------- 鎖定時保留登入的服務(D-0012)----------
+
+const KEEP_DOMAINS = SERVICES.filter((s) => s.keepOnLock).flatMap((s) => s.domains);
+const LOCK_BLOCK_RULE_ID = 2;
+const LOCK_ALLOW_RULE_ID = 3;
+
+// 鎖定期間擋下這些服務的頁面。排隊執行、每次重讀鎖定狀態,最後一次呼叫一定反映最新狀態。
+// 回傳是否成功。
+let lockRuleQueue = Promise.resolve();
+function syncLockRules() {
+  const run = lockRuleQueue.then(async () => {
+    const locked = !!(await getVault()) && !(await getKey());
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [LOCK_BLOCK_RULE_ID, LOCK_ALLOW_RULE_ID],
+      addRules: locked
+        ? [
+            {
+              id: LOCK_BLOCK_RULE_ID,
+              priority: 1,
+              action: { type: 'block' },
+              condition: { requestDomains: KEEP_DOMAINS, resourceTypes: ['main_frame'] },
+            },
+            {
+              id: LOCK_ALLOW_RULE_ID,
+              priority: 2,
+              action: { type: 'allow' },
+              condition: { regexFilter: LOCK_ALLOW_REGEX, resourceTypes: ['main_frame'] },
+            },
+          ]
+        : [],
+    });
+  });
+  lockRuleQueue = run.then(
+    () => true,
+    (e) => {
+      console.warn('更新鎖定規則失敗', e);
+      return false;
+    },
+  );
+  return lockRuleQueue;
+}
+
+// 網站的 service worker 可能不經網路直接回應頁面,DNR 擋不到;分頁網址一出現就改導到解鎖頁。
+// 鎖定、清除進行中不改導:那些分頁正要被關掉,改導會留下多餘的入口頁。
+let locking = 0;
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  const url = info.url || tab.url;
+  if (locking || wiping || !url || !blockedWhileLocked(url)) return;
+  if (!(await getVault()) || (await getKey())) return;
+  await chrome.tabs.update(tabId, { url: chrome.runtime.getURL('hub.html') }).catch(() => {});
+});
+
+// 請 Chrome 在這個設定檔的最後一個視窗關閉時刪除這些網域的登入資料(外掛此時不保證跑得完)。
+async function syncSessionOnly() {
+  try {
+    if (!(await getVault())) return await chrome.contentSettings.cookies.clear({});
+    for (const d of KEEP_DOMAINS) {
+      await chrome.contentSettings.cookies.set({ primaryPattern: `*://*.${d}/*`, setting: 'session_only' });
+    }
+  } catch (e) {
+    console.warn('設定關閉時清除失敗', e);
+  }
+}
+
 // ---------- 動作 ----------
 
 async function status() {
@@ -263,6 +327,7 @@ async function status() {
       embed: !!svc.embed,
       noRestore: !!svc.noRestore,
       noRestoreReason: svc.noRestoreReason || '',
+      keepOnLock: !!svc.keepOnLock,
       authKnown: svc.authCookies.length > 0 || !!svc.storage,
       savedAt: snap?.savedAt ?? null,
       hasAuth: snap?.hasAuth ?? null,
@@ -281,12 +346,15 @@ async function setup({ password }) {
     settings: DEFAULT_SETTINGS,
   });
   await saveData(key, { services: {} });
+  await syncSessionOnly();
   await chrome.storage.session.set({ k: await C.exportRaw(key) });
   await captureServices(SERVICES); // 已經登入的服務直接收進來
   await onUnlocked();
 }
 
 async function unlock({ password }) {
+  // 上次關閉視窗的清除還沒跑完就先等它,避免解鎖後才把剛還原的登入清掉
+  if (wiping || (await chrome.storage.session.get('closed')).closed) await wipeWhileLocked();
   const vault = await getVault();
   if (!vault) throw new Error('尚未建立 Vault');
   const key = await C.deriveKey(password, C.fromB64(vault.salt), vault.iter);
@@ -351,9 +419,17 @@ async function lock() {
   await captureServices(SERVICES);
   // 記錄分頁失敗不能擋住鎖定
   await rememberTabs().catch((e) => console.warn('記錄分頁失敗', e));
-  await chrome.storage.session.remove('k');
-  await closeServiceTabs();
-  for (const svc of SERVICES) await wipeService(svc);
+  locking++;
+  try {
+    await chrome.storage.session.remove('k');
+    const blocked = await syncLockRules();
+    // 關分頁失敗不能擋住清除
+    await closeServiceTabs().catch((e) => console.warn('關閉服務分頁失敗', e));
+    // 擋不住頁面時不能保留登入,全部清除
+    for (const svc of SERVICES) if (!svc.keepOnLock || !blocked) await wipeService(svc);
+  } finally {
+    locking--;
+  }
   await chrome.alarms.clear('autosave');
   await updateBadge();
 }
@@ -582,10 +658,13 @@ async function resetAll() {
   await chrome.storage.local.remove('vault');
   await closeServiceTabs();
   for (const svc of SERVICES) await wipeService(svc);
+  await syncLockRules();
+  await syncSessionOnly();
   await updateBadge();
 }
 
 async function onUnlocked() {
+  await syncLockRules();
   await chrome.alarms.create('autosave', { periodInMinutes: AUTOSAVE_MINUTES });
   await updateBadge();
 }
@@ -698,14 +777,42 @@ chrome.cookies.onChanged.addListener(({ removed, cookie }) => {
 });
 
 // 安全網:瀏覽器啟動時一定是鎖定狀態(session 已清空),清掉上次沒鎖就關閉時留下的登入資料
-async function wipeWhileLocked() {
-  if (!(await getVault())) return;
-  await closeServiceTabs();
-  for (const svc of SERVICES) await wipeService(svc);
-  await updateBadge();
+// 包含鎖定時保留登入的服務(D-0012)。同時只跑一個,重複呼叫會等同一次。
+let wiping = null;
+function wipeWhileLocked() {
+  wiping ||= (async () => {
+    if (await getVault()) {
+      await closeServiceTabs().catch((e) => console.warn('關閉服務分頁失敗', e));
+      for (const svc of SERVICES) await wipeService(svc);
+    }
+    await chrome.storage.session.remove('closed');
+    await updateBadge();
+  })().finally(() => {
+    wiping = null;
+  });
+  return wiping;
 }
 chrome.runtime.onStartup.addListener(wipeWhileLocked);
+
+// 這個設定檔的最後一個視窗關閉:其他設定檔還開著時 Chrome 行程不會結束,storage.session 的金鑰
+// 不保證消失,所以主動鎖定並登出。來不及跑完時,設定檔若還在記憶體就由 closed 標記在下次開視窗補清,
+// 已卸載則由 onStartup 補清。
+const ALL_WINDOW_TYPES = ['normal', 'popup', 'panel', 'app']; // 不含 devtools:只剩它時仍算已關閉
+chrome.windows.onRemoved.addListener(async () => {
+  if ((await chrome.windows.getAll({ windowTypes: ALL_WINDOW_TYPES })).length) return;
+  if (!(await getVault())) return;
+  await chrome.storage.session.set({ closed: true });
+  await chrome.storage.session.remove('k');
+  await chrome.alarms.clear('autosave');
+  await syncLockRules();
+  await wipeWhileLocked();
+});
+chrome.windows.onCreated.addListener(async () => {
+  if ((await chrome.storage.session.get('closed')).closed) await wipeWhileLocked();
+});
 // 外掛重新載入／更新時不清除:使用者選擇保留登入(storage.session 被清空,外掛會顯示鎖定)
 
 applyIdleSetting();
 updateBadge();
+syncLockRules();
+syncSessionOnly();

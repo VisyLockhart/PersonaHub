@@ -4,7 +4,9 @@
 // origins      鎖定時一併清除 localStorage / IndexedDB 等站台資料的來源
 // authCookies  代表「已登入」的 cookie 名稱;空陣列 = 尚未確認,不做登入判斷
 // loginUrl     登入過期時開啟的官方登入頁
-// noRestore    true = 不保存、不還原(登入受裝置綁定保護,或登入不在 cookie 裡),鎖定時照樣清除。見 D-0004
+// noRestore    true = 不保存、不還原(登入受裝置綁定保護,或登入不在 cookie 裡)。見 D-0004
+// keepOnLock   true = 鎖定時不清除登入,只關分頁;鎖定期間擋下 domains 的頁面(Google 搜尋除外),
+//              關閉這個設定檔的所有視窗時才登出。只給裝置綁定、無法還原的服務用。見 D-0012
 // noRestoreReason 入口頁卡片顯示的原因(noRestore 時)
 // frameCookies 還原時改成 SameSite=None 的非登入 cookie(例如 cookie 政策同意紀錄),內嵌時才讀得到。不可放登入 cookie
 // storage      登入資料存在 localStorage 的服務:{ origin, keys, authKey }。保存、還原這些 key;authKey 存在 = 已登入。見 D-0005
@@ -48,6 +50,7 @@ export const SERVICES = [
     // Google 帳號受 DBSC 裝置綁定保護(__Secure-*PSIDTS),還原必定被登出
     noRestore: true,
     noRestoreReason: 'Google 裝置綁定',
+    keepOnLock: true,
     // 不內嵌:框架內播放一般影片時框架崩潰(Shorts 正常),一般分頁可播。見 D-0003 R-006
     embed: false,
     embedLogin: false,
@@ -84,6 +87,7 @@ export const SERVICES = [
     // 2026-11-21 實測:claude.ai 有 Device bound session,寫回的 cookie 會被作廢。見 D-0004
     noRestore: true,
     noRestoreReason: 'Claude 裝置綁定',
+    keepOnLock: true,
     // 內嵌可用但沒有左側欄(改 SameSite 無效,推測是框架內不顯示)
     embed: true,
     // 登入走 Google OAuth 或 email 連結,框架內不保證能完成
@@ -159,6 +163,14 @@ export const SERVICES = [
     embedLogin: false,
   },
 ];
+
+// 鎖定期間仍放行的頁面:Google 首頁與搜尋(RE2 語法,DNR 規則和 blockedWhileLocked 共用)
+export const LOCK_ALLOW_REGEX = '^https?://(www\\.)?google\\.com(\\.tw)?/(search|url|webhp|imghp|imgres)?([?#].*)?$';
+
+// 鎖定期間不可開啟的頁面
+export function blockedWhileLocked(url) {
+  return !!serviceForUrl(url)?.keepOnLock && !new RegExp(LOCK_ALLOW_REGEX).test(url);
+}
 
 export function serviceById(id) {
   return SERVICES.find((s) => s.id === id);

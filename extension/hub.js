@@ -66,6 +66,7 @@ function fmtTime(ts) {
 }
 
 function stateOf(s) {
+  if (s.keepOnLock) return { text: `鎖定時保留登入,關閉瀏覽器後需重新登入(${s.noRestoreReason})`, cls: '' };
   if (s.noRestore) return { text: `每次解鎖後需重新登入(${s.noRestoreReason || '無法還原'})`, cls: '' };
   if (!s.savedAt) return { text: '尚未保存 — 點擊後登入一次', cls: 'warn' };
   const t = `已保存 ${fmtTime(s.savedAt)}`;
@@ -575,7 +576,8 @@ $('#btn-lock').addEventListener('click', () =>
       await lockTransition();
       await send('lock');
       current = null;
-      await refresh('已保存、鎖定並登出所有服務');
+      const kept = lastServices.filter((s) => s.keepOnLock).map((s) => s.name).join('、');
+      await refresh(`已保存、鎖定並登出服務${kept ? `(${kept} 保留登入,關閉瀏覽器後才登出)` : ''}`);
     } finally {
       $('#view-hub').classList.remove('locking');
     }
