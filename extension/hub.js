@@ -1,4 +1,4 @@
-import { serviceForUrl } from './services.js';
+import { SERVICES, isServicePage } from './services.js';
 
 const $ = (sel) => document.querySelector(sel);
 // 在 Chrome 側邊欄裡開啟(原型)
@@ -639,7 +639,7 @@ refresh().catch((e) => say(e.message, true));
 async function markActiveTab() {
   if (!inPanel) return;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  const svc = tab && serviceForUrl(tab.url || tab.pendingUrl || '');
+  const svc = tab && SERVICES.find((s) => isServicePage(s, tab.url || tab.pendingUrl || ''));
   for (const c of document.querySelectorAll('#grid .svc')) c.classList.toggle('active', c.dataset.id === svc?.id);
 }
 if (inPanel) {

@@ -1,6 +1,8 @@
 // 服務定義。新增服務時:補這裡 + manifest.json 的 host_permissions。
 //
 // domains      讀取/還原/清除 cookie 的網域(含所有子網域)
+// pageDomains  服務本身頁面的網域,用來判斷「這個服務的分頁已開著」;省略 = 同 domains。
+//              domains 含登入用的共用網域時要設(例如 google.com 底下還有行事曆、Gmail)
 // origins      鎖定時一併清除 localStorage / IndexedDB 等站台資料的來源
 // authCookies  代表「已登入」的 cookie 名稱;空陣列 = 尚未確認,不做登入判斷
 // loginUrl     登入過期時開啟的官方登入頁
@@ -45,6 +47,7 @@ export const SERVICES = [
       'https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F',
     // YouTube 的登入狀態來自 Google 帳號,所以 google.com 一起保存
     domains: ['youtube.com', 'google.com', 'google.com.tw'],
+    pageDomains: ['youtube.com'],
     origins: ['https://www.youtube.com', 'https://music.youtube.com', 'https://accounts.google.com'],
     authCookies: ['SAPISID'],
     // Google 帳號受 DBSC 裝置綁定保護(__Secure-*PSIDTS),還原必定被登出
@@ -62,6 +65,7 @@ export const SERVICES = [
     url: 'https://www.ubereats.com/tw',
     loginUrl: 'https://auth.uber.com/',
     domains: ['ubereats.com', 'uber.com'],
+    pageDomains: ['ubereats.com'],
     origins: ['https://www.ubereats.com', 'https://auth.uber.com', 'https://www.uber.com'],
     authCookies: [], // [待確認] 實際登入 cookie 名稱
   },
@@ -72,6 +76,7 @@ export const SERVICES = [
     url: 'https://video.friday.tw/',
     loginUrl: 'https://video.friday.tw/',
     domains: ['friday.tw', 'fetnet.net'],
+    pageDomains: ['friday.tw'],
     origins: ['https://video.friday.tw'],
     authCookies: [], // [待確認] 實際登入 cookie 名稱與登入網域
   },
@@ -176,6 +181,18 @@ export function serviceById(id) {
   return SERVICES.find((s) => s.id === id);
 }
 
+// 這個網址是不是該服務本身的頁面(不含共用登入網域底下的其他網站)
+export function isServicePage(svc, url) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return (svc.pageDomains || svc.domains).some((d) => host === d || host.endsWith('.' + d));
+}
+
+// 網址屬於哪個服務的登入範圍(domains,含共用登入網域)。找「服務的分頁」要用 isServicePage
 export function serviceForUrl(url) {
   let host;
   try {

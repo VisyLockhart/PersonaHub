@@ -12,6 +12,7 @@
 | 服務圖示用 Chrome `_favicon` API（`favicon` 權限），不打包品牌 Logo、不向外取圖；載入失敗退回服務名首字 | 公開 repo 不放商標檔；不送資料出本機 | 2026-11-20 入口頁改版 |
 | cookie 新增／覆寫時延遲保存，刪除事件不觸發保存 | 服務會輪替登入 cookie，快照停在舊值會還原失敗；鎖定、清除的刪除不能存進快照 | 2026-11-21 YouTube 還原後被登出 |
 | 新增服務前先看 DevTools → Application → Device bound sessions；有工作階段就設 `noRestore` 與 `keepOnLock` | 裝置綁定的 cookie 寫回後會被作廢，只能在鎖定時保留 | D-0004、D-0012 |
+| 找「服務的分頁」用 `isServicePage`（`pageDomains`），不用 `serviceForUrl`；`domains` 含共用登入網域時要設 `pageDomains` | `serviceForUrl` 比對登入範圍，Google 行事曆會被當成 YouTube 分頁 | 2026-12-17 使用者實測 |
 | 關閉瀏覽器時要做的事不能只靠外掛事件，要有 Chrome 內建機制或下次啟動補做 | 沒有可靠的關閉事件，非同步工作不保證完成；其他設定檔開著時 `storage.session` 也不保證清空 | D-0012 |
 | 內嵌需要的非登入 cookie 列在 `frameCookies`，還原時設 SameSite=None；登入 cookie 不可放寬 | 內嵌框架是第三方情境，Lax cookie 讀寫不到；放寬登入 cookie 會削弱 CSRF 防護 | 2026-11-21 Spotify 內嵌橫幅 |
 | 新增服務前確認登入是否存在 cookie；存在 localStorage（如 Discord）就設 `storage` 指定 key | 只還原 cookie 仍是登出 | D-0005 |

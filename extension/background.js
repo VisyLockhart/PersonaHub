@@ -1,4 +1,4 @@
-import { SERVICES, LOCK_ALLOW_REGEX, blockedWhileLocked, serviceById, serviceForUrl } from './services.js';
+import { SERVICES, LOCK_ALLOW_REGEX, blockedWhileLocked, isServicePage, serviceById, serviceForUrl } from './services.js';
 import * as C from './crypto.js';
 
 // ---- 儲存結構 ----
@@ -483,11 +483,21 @@ async function openService({ id, panel }, sender) {
   return { needsLogin };
 }
 
+const tabUrl = (t) => t.url || t.pendingUrl || '';
+
+// 已開著的服務分頁;需要登入時,停在登入頁的分頁也算
+function findServiceTab(tabs, svc, needsLogin) {
+  const own = tabs.find((t) => isServicePage(svc, tabUrl(t)));
+  if (own || !needsLogin) return own;
+  const { origin } = new URL(svc.loginUrl);
+  return tabs.find((t) => tabUrl(t).startsWith(`${origin}/`));
+}
+
 // 側邊欄:在最後聚焦的一般視窗裡,已開著的服務分頁就切過去(登入過期才改導到登入頁),
 // 沒有就開新分頁;目前分頁是新分頁頁面時直接取代,不多留空白分頁。
 async function openFromPanel(svc, url, needsLogin) {
   const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'], populate: true });
-  const existing = win.tabs.find((t) => serviceForUrl(t.url || t.pendingUrl || '') === svc);
+  const existing = findServiceTab(win.tabs, svc, needsLogin);
   if (existing) {
     await chrome.tabs.update(existing.id, needsLogin ? { active: true, url } : { active: true });
   } else {
@@ -503,27 +513,29 @@ async function openFromPanel(svc, url, needsLogin) {
 
 
 // 開回鎖定前的分頁:不論開啟方式,都開在最後聚焦的一般視窗;已開著的網址不重複開。
-// 目前分頁是新分頁頁面時拿來放第一個分頁,第一個分頁設為作用中。
+// 目前分頁是新分頁頁面時拿來放第一個分頁。
+// 紀錄裡可能只有共用登入網域的其他網站(例如只開著 Google 行事曆),這時另外開服務首頁;作用中一律是服務本身的分頁。
 async function reopenTabs(saved, svc) {
   const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'], populate: true });
-  const openUrls = new Set(win.tabs.map((t) => t.url || t.pendingUrl));
+  const openUrls = new Set(win.tabs.map(tabUrl));
   const todo = saved.filter((t) => !openUrls.has(t.url));
+  const restored = todo.length;
+  const existing = findServiceTab(win.tabs, svc);
+  if (!existing && !todo.some((t) => isServicePage(svc, t.url))) todo.push({ url: svc.url, pinned: false });
   const active = win.tabs.find((t) => t.active);
-  let first = null;
+  let target = null;
   for (const [i, t] of todo.entries()) {
+    let tab;
     if (i === 0 && active && /^chrome:\/\/(newtab|new-tab-page)\//.test(active.url || active.pendingUrl || '')) {
-      first = await chrome.tabs.update(active.id, { url: t.url, pinned: t.pinned });
+      tab = await chrome.tabs.update(active.id, { url: t.url, pinned: t.pinned });
     } else {
-      const tab = await chrome.tabs.create({ windowId: win.id, url: t.url, pinned: t.pinned, active: false });
-      first ||= tab;
+      tab = await chrome.tabs.create({ windowId: win.id, url: t.url, pinned: t.pinned, active: false });
     }
+    if (!target && isServicePage(svc, t.url)) target = tab;
   }
-  if (first) await chrome.tabs.update(first.id, { active: true });
-  else {
-    const existing = win.tabs.find((t) => serviceForUrl(t.url || t.pendingUrl || '') === svc);
-    if (existing) await chrome.tabs.update(existing.id, { active: true });
-  }
-  return { panel: true, notice: todo.length ? `已開回 ${svc.name} 鎖定前的 ${todo.length} 個分頁` : `已切到 ${svc.name}` };
+  target ||= existing;
+  if (target) await chrome.tabs.update(target.id, { active: true });
+  return { panel: true, notice: restored ? `已開回 ${svc.name} 鎖定前的 ${restored} 個分頁` : `${todo.length ? '已開啟' : '已切到'} ${svc.name}` };
 }
 
 // [實驗] 分割畫面(Chrome 155+):入口頁在左,服務分頁在右。
@@ -567,7 +579,7 @@ async function openInGroupWindow(svc, url) {
   }
 
   // 已經開過這個服務就切過去,不重複開
-  const existing = win.tabs.find((t) => serviceForUrl(t.url || t.pendingUrl || '') === svc);
+  const existing = findServiceTab(win.tabs, svc, url === svc.loginUrl);
   let tabId;
   if (existing) {
     tabId = existing.id;
