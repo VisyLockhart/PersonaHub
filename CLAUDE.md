@@ -1,6 +1,6 @@
 # CLAUDE.md — PersonaHub 工作規則
 
-個人專案（單人開發）。協作方式取自 `claude-workflow-template`，只保留單人用得到的部分（D-0002）。
+個人專案（單人開發）。協作方式取自 `claude-workflow-template`，只保留單人用得到的部分（D-0014）。
 
 ## 0. 開工前
 
@@ -30,7 +30,9 @@
 
 ## 2. Git
 
-- 使用者授權 Claude 直接 commit 並 push 到 `main`（D-0002）。
+- 改動走任務分支 → PR → 使用者審核並合併（D-0014）。
+- 使用者授權 Claude 直接 commit、push 任務分支、開 PR，不必每次詢問。
+- 不 push `main`、不 force push、不合併 PR。
 - Commit message 用 Conventional Commits，說明為什麼。
 - 只 `git add` 自己改的檔案。行尾一律 LF。
 - 需要 GitHub 授權（push 失敗、gh 未登入）時，提醒使用者處理，不自己繞過。
